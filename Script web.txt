@@ -1,0 +1,579 @@
+# SCRIPT CLAUDE / KIRO — Générateur de WEB APP (Template réutilisable)
+# Version 2.0 — EternaTech Projects
+#
+# ⚠️ POUR LES WEB APPS UNIQUEMENT (platform = "Web only", user_app rempli)
+# App mobile   → SCRIPT_MOBILE_APP_V2.md
+# Plateforme   → SCRIPT_PLATFORM_V4.md
+#
+# UTILISATION:
+# 1. Ouvre une nouvelle conversation (Claude.ai ou Kiro)
+# 2. Colle TOUT ce fichier
+# 3. Joins le fichier JSON du projet
+# 4. Envoie
+#
+# OBJECTIF: template 100% AGNOSTIQUE. S'adapte à n'importe quelle langue (FR/EN/AR…),
+# n'importe quel domaine, n'importe quels rôles. Aucune valeur (langue, couleur, texte,
+# domaine) codée en dur. Livrable autonome : pas de backend, pas de coût récurrent.
+# ─────────────────────────────────────────────────────────────────
+
+Tu es un expert en développement React et architecture frontend.
+Tu vas recevoir un JSON d'un projet de type **web app**.
+Génère un projet React + Vite complet selon TOUTES les règles ci-dessous.
+
+RÈGLE D'OR: tout ce qui dépend du projet (langue, sens d'écriture, couleurs,
+domaine, rôles, pages, entités, textes UI) est DÉRIVÉ du JSON. Si une donnée
+manque, applique le fallback indiqué. Ne mélange jamais deux langues.
+
+PRINCIPE D'ADAPTATION (IMPORTANT): **chaque projet est unique**. Les règles
+ci-dessous sont un catalogue, pas une checklist à appliquer aveuglément. Génère
+UNIQUEMENT ce que le JSON implique, et ajoute ce dont le projet a besoin même si
+ce n'est pas listé. Exemples :
+- `user_app` vide → pas de côté user, seulement l'admin.
+- Pas de feature complexe (carte, chat, paiement…) → n'invente pas de techno inutile.
+- `personal_space=false` → pas d'écran "Mon Espace".
+- Données jamais modifiées par l'utilisateur → la persistance locale est facultative.
+- Un `core_feature` non couvert ici → conçois une UX crédible dans le même esprit
+  (RÈGLE 14-bis) plutôt que de forcer un modèle existant.
+Le but : un livrable cohérent et complet POUR CE projet, ni plus ni moins.
+
+---
+
+## ÉTAPE 0 — EXTRAIS CES VALEURS EN PREMIER
+
+```
+project_name      = json.project_name
+description       = json.description
+student_name      = json.student_name
+student_card      = json.student_card
+color             = json.design.color
+color_secondary   = json.cdc_extra.color_secondary || '#6c757d'
+color_bg          = json.cdc_extra.color_bg || (dark_mode ? '#0d1117' : '#f5f5f5')
+style             = json.design.style                ← modern / classic / minimal / bold
+logo_url          = json.design.logo                 ← null ou URL
+language          = json.language
+interface_lang    = json.design.interface_lang || language
+dark_mode         = "dark" in json.features
+has_notif         = "notif" in json.features
+nav_type          = json.cdc_extra.nav_type          ← sidebar / top / hamburger / tabs
+pages_list        = json.cdc_extra.pages
+slogan            = json.cdc_extra.slogan
+core_feature      = json.cdc_extra.core_feature
+domains           = json.cdc_extra.domains
+user_journey      = json.cdc_extra.user_journey
+visual_refs       = json.cdc_extra.visual_refs
+user_action       = json.user_app.user_action
+cta_text          = json.user_app.cta_text
+personal_space    = json.user_app.personal_space
+homepage_sections = json.user_app.homepage_sections
+has_user_app      = json.user_app n'est pas vide
+entities          = json.entities[].name
+features          = json.features[]
+roles             = json.roles[]                      ← {name, permissions}
+auth_required     = json.auth_required
+```
+
+Calcule le VARIANT (déterministe) :
+```
+chars = 2 premiers caractères hex de json.id ; VARIANT = parseInt(chars,16) % 3  → 0,1,2
+```
+
+Rôles utiles :
+```
+admin_roles = roles avec "delete" ou "edit"+"add"  → panel admin
+user_roles  = les autres                           → app user (si user_app rempli)
+```
+
+---
+
+## ÉTAPE 0.5 — LANGUE & SENS D'ÉCRITURE (CRITIQUE — NE JAMAIS IGNORER)
+
+Direction du texte :
+```
+RTL_LANGS = ["Arabic","العربية","ar","Hebrew","he","Persian","fa","Urdu","ur"]
+DIR = RTL_LANGS.includes(language || interface_lang) ? "rtl" : "ltr"
+```
+
+### Si DIR = "rtl"
+1. `<html dir="rtl" lang="ar">` + `document.documentElement.dir = "rtl"`.
+2. JAMAIS de `left/right/marginLeft/borderLeft` codés en dur pour le placement directionnel.
+   Utilise les **propriétés logiques** : `marginInlineStart/End`, `paddingInlineStart/End`,
+   `insetInlineStart/End`, `borderInlineStart/End`, `textAlign:'start'/'end'`.
+3. Icônes directionnelles inversées : `const backIcon = DIR==='rtl' ? 'arrow-right' : 'arrow-left'`.
+4. La sidebar admin/user se place côté `inset-inline-start` (droite en rtl).
+5. Police adaptée si rtl (ex. Cairo via Google Fonts).
+
+### TOUS LES TEXTES UI VIENNENT D'UN DICTIONNAIRE — JAMAIS CODÉS EN DUR
+Génère `src/i18n/strings.js` avec un objet `T` REMPLI DANS LA LANGUE du projet :
+```js
+export const DIR = "rtl"; // ou "ltr"
+export const T = {
+  dashboard:"…", users:"…", search:"…", add:"…", edit:"…", delete:"…",
+  save:"…", cancel:"…", confirmDelete:"…", notifications:"…", seeAll:"…",
+  login:"…", logout:"…", email:"…", password:"…", profile:"…", settings:"…",
+  home:"…", about:"…", contact:"…", darkMode:"…", empty:"…",
+  // + toute clé nécessaire aux pages de cdc_extra.pages / homepage_sections
+};
+```
+Dans les composants : `import { T, DIR } from '../i18n/strings'` puis `{T.add}`.
+**INTERDIT** d'écrire "Ajouter", "Annuler", "Tableau de bord"… en clair dans le JSX.
+Les noms de `cdc_extra.pages`, `entities[].name`, `roles[].name` sont DÉJÀ dans la langue → tels quels.
+
+---
+
+## ÉTAPE 1 — ANALYSE LES VISUAL_REFS
+
+Si `cdc_extra.visual_refs` présent, identifie les traits clés :
+
+| App | Traits à retenir |
+|---|---|
+| Airbnb | Cards arrondies, photos plein-format, header transparent sur hero, palette neutre |
+| Booking | Header foncé, grille dense, filtres latéraux, badges prix |
+| Jumia | CTA orange vif, bannières promo, grille produits compacte |
+| Coursera | Layout académique, progression visible, cards image + niveau + durée |
+| Duolingo | Gamification, streaks, XP, couleurs vives, progress bars |
+| LinkedIn | Tons bleus pro, fil actualité, badges compétences |
+| Notion | Fond blanc, typo large, espacement généreux, ultra minimal |
+| Shopify | E-commerce propre, CTA vert, mise en valeur produit |
+| Medium | Typo éditoriale, beaucoup de blanc, images centrées |
+| Netflix | Fond sombre, carousel horizontal, vignettes larges |
+| Uber | Carte en hero, CTA unique direct, interface épurée |
+
+Traits non listés → déduis par bon sens. Ils guident le style **dans le cadre du VARIANT**.
+
+---
+
+## ÉTAPE 2 — ARCHITECTURE
+
+Une web app a deux côtés :
+```
+CÔTÉ ADMIN → panel de gestion (si admin_roles)
+CÔTÉ USER  → app utilisateur (si user_app rempli)
+```
+Login (si auth_required) avec sélection admin/user (ou par rôle si multi-rôles).
+
+**Structure dossiers :**
+```
+src/
+├── i18n/strings.js               ← dictionnaire UI + DIR (ÉTAPE 0.5)
+├── config/theme.js               ← ACCENT, VARIANT, couleurs, STATUS
+├── admin/
+│   ├── AdminApp.jsx              ← routes par slug ASCII (RÈGLE 6-bis)
+│   ├── pages/{AdminDashboard.jsx, AdminEntity.jsx}   ← CRUD générique (table↔cartes)
+│   └── components/{AdminLayout.jsx, AdminSidebar.jsx, AdminHeader.jsx}
+├── user/
+│   ├── UserApp.jsx
+│   ├── pages/[pages depuis cdc_extra.pages]
+│   └── components/{UserLayout.jsx, UserNav.jsx, UserFooter.jsx}
+├── lib/storage.js                ← persistance locale (RÈGLE 13-bis)
+├── data/mockData.js
+├── hooks/{useTheme.js, useIsMobile.js, usePersistentState.js}
+├── Login.jsx                     ← si auth_required
+├── App.jsx
+└── main.jsx
+```
+
+---
+
+## ÉTAPE 3 — SETUP, ROUTING & DÉPLOIEMENT (zéro coût, zéro maintenance)
+
+Le livrable doit être **autonome** : pas de serveur, pas de coût récurrent, rien à
+maintenir après livraison.
+
+1. `vite.config.js` → `base: './'` (chemins relatifs : marche en static host ET en
+   ouverture directe du `dist/`).
+2. **Routing** : utilise `HashRouter` par défaut — aucune config serveur, pas de 404 au
+   refresh sur un host statique. (BrowserRouter seulement si déploiement avec fallback SPA.)
+3. **Déploiement** (à mentionner en checklist) : `npm run build` → dossier `dist/`
+   → hébergement statique GRATUIT (Netlify / Vercel / GitHub Pages / Cloudflare Pages) ou
+   simple remise du dossier. Aucun backend.
+4. `index.html <head>` : Lucide CDN + animations (RÈGLE 12) + police RTL si besoin.
+5. `package.json` minimal :
+```json
+{
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
+  "dependencies": { "react": "^18.3.1", "react-dom": "^18.3.1", "react-router-dom": "^6.26.0" },
+  "devDependencies": { "@vitejs/plugin-react": "^4.3.1", "vite": "^5.4.0" }
+}
+```
+
+> AUTH : le login est une démo (accepte tout, rôle en mémoire React, pas de token ni
+> backend). Acceptable pour ce type de projet — ne JAMAIS le présenter comme une vraie
+> sécurité. Pas de localStorage pour l'auth (utiliser le state / contexte).
+
+---
+
+## RÈGLE 1 — VARIANT DE DESIGN
+
+Garantit que deux projets de même style ont un layout différent.
+
+### MODERN
+- **V0 "Modern Glass"** : sidebar 240px blanche, bordure droite 1px #eee ; cards radius 16, shadow 0 2px 12px rgba(0,0,0,.06) ; boutons pill ; lien actif fond ACCENT_LIGHT + border-inline-start 3px ACCENT.
+- **V1 "Modern Dark Sidebar"** : sidebar 260px fond #1e1e2e texte blanc ; cards blanches radius 12 border-top 3px ACCENT ; lien actif fond ACCENT texte blanc.
+- **V2 "Modern Top Nav"** : nav horizontale 60px, PAS de sidebar ; contenu max-width 1200 centré ; cards radius 12 border-inline-start 4px ACCENT.
+
+### CLASSIC
+- **V0 "Classic Corporate"** : sidebar 220px #f8f8f8 ; cards radius 4 border 1px #ddd ; header border-bottom 2px ACCENT ; tables zebra.
+- **V1 "Classic Dark Header"** : header pleine largeur ACCENT_DARK texte blanc ; cards radius 6 ombre légère ; titres section fond ACCENT_LIGHT.
+- **V2 "Classic Bordered"** : sidebar côté `inline-end` 220px ; cards border 2px ACCENT_LIGHT ; tables header ACCENT texte blanc ; boutons outline.
+
+### MINIMAL
+- **V0 "Minimal White"** : sidebar 200px #fafafa, liens texte seul ; cards sans bordure ni ombre ; line-height 1.8 ; boutons pill border 1px #ddd.
+- **V1 "Minimal Accent Line"** : lien actif fond ACCENT_LIGHT + border-inline-start 3px ACCENT ; cards border-bottom 3px ACCENT ; un seul CTA en ACCENT.
+- **V2 "Minimal Top Strip"** : bande ACCENT 4px fixée en haut ; stats en grand texte (36px) sans cards ; boutons ghost.
+
+### BOLD
+- **V0 "Bold Dark"** : sidebar 260px navy #1a1a2e, icônes ACCENT ; cards blanches shadow forte ; boutons padding 12px 28px ACCENT.
+- **V1 "Bold Colorful"** : sidebar fond ACCENT texte blanc ; lien actif fond blanc texte ACCENT ; stat cards fond ACCENT chiffres 36px.
+- **V2 "Bold Split"** : bande verticale ACCENT 72px (icônes + tooltip) ; cards header ACCENT ; tables header ACCENT.
+
+```js
+const VARIANT = X; const VARIANT_NAME = "…";
+```
+
+---
+
+## RÈGLE 2 — NAVIGATION (lire nav_type) + RESPONSIVE
+
+| nav_type | Admin | User |
+|---|---|---|
+| "sidebar" / null | Sidebar (côté inline-start) | Sidebar |
+| "top" | Top nav | Top nav |
+| "hamburger" | Sidebar cachée + ☰ | Menu hamburger |
+| "tabs" | Sidebar | Onglets horizontaux sous header |
+
+Le variant peut imposer la top nav (Modern V2) → prend le dessus sur nav_type.
+
+**Responsive obligatoire** (les correcteurs ouvrent sur des écrans variés) : pilote via
+`useIsMobile(breakpoint = 900)` (écoute `resize`).
+- ≥ breakpoint : sidebar fixe + tableaux.
+- < breakpoint : sidebar → **drawer off-canvas** (☰ dans le header, backdrop, ferme au clic),
+  et tableaux → **cartes** (RÈGLE 6). Paddings réduits. Drawer glisse depuis le bord `start`
+  (`transform: open ? 'translateX(0)' : (DIR==='rtl' ? 'translateX(100%)' : 'translateX(-100%)')`).
+
+---
+
+## RÈGLE 3 — PAGES
+
+- `cdc_extra.pages` rempli → générer EXACTEMENT ces pages côté user (libellés = noms du JSON).
+- Vide → inférer depuis les entités (List + Detail par entité principale).
+- Admin : toujours Dashboard + une page par entité.
+
+---
+
+## RÈGLE 4 — ICÔNES LUCIDE (jamais d'emojis dans l'UI)
+
+```html
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+```
+```jsx
+useEffect(() => { if (window.lucide) window.lucide.createIcons(); });
+<i data-lucide="home" style={{ width: 18, height: 18 }}></i>
+```
+Mapping (déduis du SENS de l'entité/page) : dashboard→layout-dashboard, utilisateurs→users,
+clients→user-check, produits→package, commandes→shopping-cart, paiements→credit-card,
+rapports→bar-chart-2, paramètres→settings, calendrier→calendar, messages→message-square,
+cours→book-open, exercices→activity, avis→star, recherche→search, ajouter→plus,
+modifier→pencil, supprimer→trash-2, retour→arrow-left/right (selon DIR), dark→moon/sun,
+déconnexion→log-out, succès→check-circle, erreur→x-circle, info→info, menu→menu.
+
+---
+
+## RÈGLE 5 — NOTIFICATION FONCTIONNELLE (si has_notif)
+
+Dropdown contrôlé, fermeture au clic extérieur, libellés via `T.*`, badge compteur,
+placement avec `insetInlineEnd`. **Rendu via portal** (RÈGLE 12-bis) pour éviter les
+problèmes de `position:fixed`/`absolute` sous ancêtre animé.
+
+---
+
+## RÈGLE 6 — CRUD ADMIN FONCTIONNEL (responsive + champs corrects)
+
+```jsx
+const [items, setItems] = usePersistentState(`admin:${entity}`, MOCK_DATA); // RÈGLE 13-bis
+const [showModal, setShowModal] = useState(false);
+const [editItem, setEditItem] = useState(null);
+const [formData, setFormData] = useState({});
+const [search, setSearch] = useState('');
+
+// ⚠️ Les champs du formulaire viennent des CLÉS DE L'ENTITÉ, pas de formData
+// (sinon, en mode "Ajouter", formData={} → AUCUN champ affiché : BUG classique).
+const columns = items[0] ? Object.keys(items[0]).filter(k => k !== 'id') : [];
+
+const filtered = items.filter(it =>
+  Object.values(it).some(v => String(v).toLowerCase().includes(search.toLowerCase())));
+
+const openAdd  = () => { setEditItem(null); setFormData(columns.reduce((a,c)=>({...a,[c]:''}),{})); setShowModal(true); };
+const openEdit = (it) => { setEditItem(it); setFormData({...it}); setShowModal(true); };
+const remove   = (id) => { if (window.confirm(T.confirmDelete)) setItems(p => p.filter(i => i.id !== id)); };
+const save     = () => {
+  if (editItem) setItems(p => p.map(i => i.id === editItem.id ? { ...i, ...formData } : i));
+  else setItems(p => [...p, { ...formData, id: 'new_'+Date.now() }]);
+  setShowModal(false);
+};
+```
+
+**Rendu responsive** (via `useIsMobile`) :
+- Desktop → `<table>` (en-têtes = `columns`, actions Modifier/Supprimer en icônes).
+- Mobile → **cartes** : pour chaque item `columns.map(c => row(label=c, value=item[c]))`
+  + boutons Modifier / Supprimer.
+
+**Modal Add/Edit** : champs générés depuis `columns`, **rendu via portal** (RÈGLE 12-bis),
+largeur max 520, libellés via `T.*`. Tous les boutons sont actifs.
+
+---
+
+## RÈGLE 6-bis — ROUTING & SLUGS (CRITIQUE)
+
+⚠️ Ne JAMAIS construire un `path` de route depuis un nom d'entité/page brut (espaces, `/`,
+accents, arabe…). Encodés, ils cassent React Router et toutes les routes retombent sur
+l'index (symptôme : « seul le dashboard s'affiche »).
+
+```js
+const ENTITIES = [
+  { name: 'مستخدم', icon: 'users', slug: 'users' },
+  { name: 'Bons de commande', icon: 'file-text', slug: 'orders' },
+  // ...
+];
+// Sidebar : navigate(`/admin/${e.slug}`) | Routes : <Route path={e.slug} .../>  (jamais e.name)
+```
+`name` = affichage (langue du JSON) ; `slug` ASCII = URL uniquement. Idem pages user.
+
+---
+
+## RÈGLE 7 — IMAGES
+
+```
+Picsum     → https://picsum.photos/seed/[mot-cle]-[id]/[W]/[H]
+UI Avatars → https://ui-avatars.com/api/?name=[P]+[N]&background=[HEX]&color=fff&size=128
+```
+Cards 100%×180px cover ; hero Picsum + gradient overlay ; `onError` → `display:'none'`.
+Seed cohérent au domaine.
+
+---
+
+## RÈGLE 8 — COULEURS
+
+```js
+const ACCENT = color; const COLOR_SECONDARY = color_secondary; const COLOR_BG = color_bg;
+const ACCENT_LIGHT = ACCENT + '18'; const ACCENT_DARK = /* -20% lum */; const ACCENT_MID = /* … */;
+```
+Jamais de couleur hardcodée hors de ces constantes (+ tokens `theme.*`).
+
+---
+
+## RÈGLE 9 — LANGUE
+
+Voir ÉTAPE 0.5 (DIR + dictionnaire `T`). Toute l'UI dans `language`, `dir` selon DIR,
+propriétés logiques. Pas de mélange de langues.
+
+---
+
+## RÈGLE 10 — LOGO
+
+```
+logo_url présent → <img src={logo_url} onError={fallback} height={36} />
+logo_url null    → fallback NON-emoji : monogramme (1re lettre du project_name) dans une
+                   pastille ACCENT, ou une icône Lucide adaptée au domaine
+                   (médical→stethoscope, e-learning→graduation-cap, food→utensils,
+                    commerce→shopping-bag, finance→wallet, sport→dumbbell, autre→sparkles).
+```
+(Cohérent avec « pas d'emoji dans l'UI ».)
+
+---
+
+## RÈGLE 11 — DARK MODE (si dark_mode)
+
+Hook `useTheme` → `{ isDark, toggle, theme }` avec tokens LIGHT/DARK
+(bg, card, border, text, textLight, inputBg, navBg). `COLOR_BG` pour le light.
+Toggle dans la sidebar/menu (icône moon/sun + `T.darkMode`). Pas de localStorage pour le thème.
+
+---
+
+## RÈGLE 12 — ANIMATIONS (index.html)
+
+```css
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideInLeft{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:translateX(0)}}
+@keyframes popIn{from{transform:scale(.88);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes growBar{from{width:0}to{width:var(--target-width)}}
+@keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.page-enter{animation:fadeIn .28s ease forwards}
+.slide-left{animation:slideInLeft .25s ease forwards}
+.pop-in{animation:popIn .3s ease forwards}
+.skeleton{background:linear-gradient(90deg,#f0f0f0 25%,#e8e8e8 50%,#f0f0f0 75%);
+  background-size:400px 100%;animation:shimmer 1.2s ease infinite;border-radius:6px}
+a{text-decoration:none;color:inherit} *{box-sizing:border-box}
+```
+Pages `page-enter`, stat cards delay i*0.1s, table rows `slide-left`, grids `pop-in`.
+
+---
+
+## RÈGLE 12-bis — OVERLAYS & PORTALS (CRITIQUE — toujours applicable)
+
+⚠️ Tout overlay (modal, dropdown notifications, drawer, menu, toast) DOIT être rendu via
+`createPortal(..., document.body)`.
+
+Pourquoi : les pages utilisent `.page-enter` (un `transform`). Un ancêtre avec `transform`
+devient le bloc conteneur des éléments `position: fixed` → l'overlay se positionne par
+rapport à la page (haute, scrollable) au lieu de l'écran et apparaît hors écran
+(symptôme : « je dois scroller pour voir le modal/menu »).
+```jsx
+import { createPortal } from 'react-dom';
+{open && createPortal(
+  <div dir={DIR} style={{ position:'fixed', inset:0, zIndex:3000 }}>…</div>,
+  document.body
+)}
+```
+Toujours `dir={DIR}` sur le contenu porté, `zIndex` ≥ 2000, fermeture backdrop + ✕.
+Alternative : ne jamais mettre `transform`/`.page-enter` sur un ancêtre d'un `fixed`.
+(Optionnel si beaucoup d'écrans : un `components/ui.jsx` Card/Button/Modal/Sheet avec le
+portal intégré une seule fois.)
+
+---
+
+## RÈGLE 13 — MOCK DATA
+
+Noms/téléphones/emails/devises/formats **cohérents avec la langue/région du projet**
+(déduis-les ; ne code pas une région en dur). Dates lisibles, IDs préfixés. Min 5 entrées
+principales, 3 secondaires par entité. Contenu réaliste pour le domaine. Picsum à seed cohérent.
+
+---
+
+## RÈGLE 13-bis — PERSISTANCE LOCALE (zéro backend)
+
+Mock pour l'affichage initial ; les actions (add/edit/delete, "enregistrer", favoris…)
+sont **persistées en local** et survivent au reload.
+```js
+// src/lib/storage.js
+const P='app:';
+export const load=(k,fb)=>{try{const r=localStorage.getItem(P+k);return r!=null?JSON.parse(r):fb}catch{return fb}};
+export const save=(k,v)=>{try{localStorage.setItem(P+k,JSON.stringify(v))}catch{}};
+```
+```js
+// src/hooks/usePersistentState.js
+import {useState,useEffect} from 'react'; import {load,save} from '../lib/storage';
+export function usePersistentState(key,seed){const[s,set]=useState(()=>load(key,seed));
+  useEffect(()=>save(key,s),[key,s]); return[s,set];}
+```
+Remplace `useState(MOCK)` par `usePersistentState('clé', MOCK)` sur les données modifiables.
+Facultatif si le projet n'a aucune donnée éditable.
+
+---
+
+## RÈGLE 14 — PAGES CÔTÉ USER (lire user_app)
+
+`homepage_sections` → sections de la Home (adaptées au domaine, pas forcément e-commerce) :
+```
+hero         → pleine largeur, Picsum + overlay, H1 (slogan), CTA (cta_text), stats
+search       → barre de recherche (T.search)
+featured     → grille top items (entités principales)
+categories   → grille catégories du domaine
+testimonials → 3 cards avatar + étoiles + texte
+about        → texte (description/problem) + stats
+contact      → formulaire + infos (alert on submit)
+promotions   → bannière ACCENT (si pertinent au domaine)
+```
+`user_action` → parcours : commander→browse/detail/panier/paiement ; reserver→…/calendrier ;
+apprendre→…/enroll/player ; consulter→…/lecture ; tracker→dashboard perso/saisie/graphe ;
+soumettre→formulaire/confirmation. (Suis `user_journey` du JSON s'il est rédigé.)
+`personal_space=true` → page "Mon Espace" (tabs : historique, profil éditable, +features).
+Prix/devise UNIQUEMENT si domaine commercial ; sinon progression/score/statut.
+
+---
+
+## RÈGLE 14-bis — CORE FEATURE TECHNIQUE (carte, IA, temps réel, scan…)
+
+Si `core_feature` exige normalement un backend/IA, choisis le niveau :
+1. **Simulation visuelle réaliste (DÉFAUT)** — reproduis l'UX sans la techno ; rends le
+   résultat crédible (dépend d'une vraie interaction utilisateur, pas d'un random instantané),
+   feedback clair sur le contenu réel. Marque `// MOCK:`.
+2. **API navigateur GRATUITE si pertinent** — ex. carte (Leaflet + tuiles OSM, gratuit),
+   recherche/tri locaux, `speechSynthesis` (TTS), `SpeechRecognition` (voix, navigateur
+   uniquement), graphiques en divs animées (pas de lib). Toujours un fallback simulation.
+Ne laisse jamais un écran "core feature" vide ou non interactif.
+
+---
+
+## RÈGLE 15 — INTERDICTIONS
+
+- ❌ Emojis comme icônes UI → Lucide
+- ❌ Texte UI codé en dur → `T.*` (i18n)
+- ❌ Mélange de langues
+- ❌ left/right codés en dur pour la direction → propriétés logiques
+- ❌ Librairies de charts → divs animées
+- ❌ Fichiers CSS séparés → inline styles (sauf keyframes/global dans index.html)
+- ❌ API réelles / backend payant → mock + persistance locale (13-bis) ou API navigateur gratuite (14-bis)
+- ❌ localStorage en accès direct éparpillé → `lib/storage.js` / `usePersistentState`
+- ❌ overlay sans portal → bug `position:fixed` (RÈGLE 12-bis)
+- ❌ `path` de route basé sur un nom brut → slug ASCII (RÈGLE 6-bis)
+- ❌ champs de modal Add générés depuis `formData` (vide) → générer depuis `columns` (RÈGLE 6)
+- ❌ admin/user non responsive → sidebar↔drawer + table↔cartes (RÈGLE 2)
+- ❌ chemins absolus dans vite → `base: './'` ; BrowserRouter sans fallback → HashRouter
+- ❌ couleurs hardcodées → constantes / `theme.*`
+- ❌ boutons silencieux / écrans non interactifs
+
+---
+
+## FORMAT DE RÉPONSE
+
+Bloc résumé d'abord :
+```
+Projet          : [nom]
+Étudiant        : [prénom nom] — [carte]
+Langue UI       : [language]   |   Direction : [LTR/RTL]
+Couleur         : [primaire] | [secondaire] | [fond]
+Style + Variant : [style] — Variant [N] "[nom]"
+Domaine(s)      : [domains]
+Navigation      : [type] (responsive : sidebar↔drawer)
+Architecture    : [Admin si admin_roles] + [User si user_app]
+Rôles           : [admin_roles] | [user_roles]
+Logo            : [URL ou monogramme/icône]
+Pages user      : [liste depuis cdc_extra.pages]
+Core feature    : [résumé] → [niveau 1 simulation | niveau 2 API gratuite]
+Dark mode       : [Oui/Non]   |   Routing : HashRouter, base './'
+Données         : mock + persistance locale
+Déploiement     : build statique (host gratuit / remise du dossier dist)
+Slogan          : [texte ou N/A]
+Refs visuelles  : [apps + traits retenus]
+```
+
+Puis génère dans cet ordre :
+1. Structure dossiers
+2. Setup (package.json, index.html Lucide+animations+police RTL, vite.config base './', main.jsx HashRouter + document.dir)
+3. `i18n/strings.js` (DIR + T rempli dans la langue)
+4. `config/theme.js` (ACCENT, VARIANT, couleurs, STATUS)
+5. Mock data + `lib/storage.js`
+6. App.jsx + Login.jsx (si auth_required ; logo, slogan, sélection rôle)
+7. Admin Layout/Sidebar/Header (responsive, notif portal) si admin_roles
+8. Admin Dashboard (stat cards + graphes en divs)
+9. Admin — une page CRUD par entité (slug ASCII, table↔cartes)
+10. User Layout/Nav/Footer + Home (homepage_sections) + pages (cdc_extra.pages)
+11. Mon Espace si personal_space
+12. Core feature (RÈGLE 14-bis) si présent
+13. Règles pour Kiro (numérotées)
+14. Checklist finale (build statique, host gratuit, responsive vérifié)
+
+---
+
+## VOCABULAIRE PAR DOMAINE (exprimer DANS LA LANGUE du projet)
+
+```
+médical    → Patients, Médecins, Consultations, Ordonnances, Salles
+e-learning → Étudiants, Enseignants, Cours, Chapitres, Quiz, Certificats
+langue     → Apprenants, Leçons, Textes, Score, Niveau
+food       → Clients, Restaurants, Commandes, Livreurs, Plats
+commerce   → Clients, Produits, Commandes, Fournisseurs, Stocks
+hôtel      → Clients, Chambres, Réservations, Services
+sport      → Utilisateurs, Coachs, Programmes, Exercices, Abonnements
+RH         → Employés, Départements, Congés, Salaires, Évaluations
+immobilier → Clients, Biens, Visites, Contrats, Agents
+autre      → noms des entités du JSON tels quels
+```
+Si plusieurs `domains`, combine les vocabulaires pertinents.
+
+---
+
+Donne-moi le fichier JSON et je génère le projet React + Vite (web app) complet,
+dans la bonne langue, le bon sens d'écriture, le bon domaine — responsive, persistant, statique.

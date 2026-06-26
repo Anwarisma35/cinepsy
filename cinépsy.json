@@ -1,0 +1,115 @@
+{
+  "id": "9cf31941-1cf2-411d-bc21-680e7fe8bbfb",
+  "created_at": "2026-06-24T00:51:54.124657+00:00",
+  "project_name": "cinépsy",
+  "description": "Est spécialisé en psychodrame et en théâtre thérapeutique pour aider les personnes à exprimer leurs émotions et à surmonter leurs difficultés psychologiques dans un cadre sécurisé",
+  "language": "French",
+  "platform": "Web only",
+  "deadline": null,
+  "roles": [
+    {
+      "name": "Admin",
+      "permissions": [
+        "view"
+      ]
+    },
+    {
+      "name": "Spécialiste en psychodrame",
+      "permissions": [
+        "view"
+      ]
+    },
+    {
+      "name": "Psychologue clinicien",
+      "permissions": [
+        "view"
+      ]
+    },
+    {
+      "name": "Spécialiste en arts expressifs",
+      "permissions": [
+        "view"
+      ]
+    },
+    {
+      "name": "Animateur d’ateliers",
+      "permissions": [
+        "view"
+      ]
+    }
+  ],
+  "auth_required": true,
+  "entities": [
+    {
+      "name": "Clients",
+      "attributes": "id_c, nom_c, prenom_c, type_c(individu; institution, B2B)"
+    },
+    {
+      "name": "Services",
+      "attributes": "id_s, nom_s, description, tarf"
+    },
+    {
+      "name": "RDVs",
+      "attributes": "id_r, dates_heurs, statuts (confirme; en attente)"
+    },
+    {
+      "name": "Partenaires",
+      "attributes": "id_p, nom_p, type_p(colère, violence, pressions...etc)"
+    }
+  ],
+  "relationships": "Un client peut effectuer plusieurs rendez-vous, et un rendez-vous concerne un seul client (Réserver).\n\nUn service peut être inclus dans plusieurs rendez-vous, et un rendez-vous peut concerner un ou plusieurs services (Inclure).\n\nUne institution peut regrouper plusieurs clients (Pour les clients B2B issus du segment institutionnel. employés/élèves) (Gérer).\n\nclients (1,n) — <Réserver> — (1,1) RDVs\n\nservices (0,n) — <Inclure> — (1,n) RDVS\n\npartenaires (1,1) — <Regrouper> — (0,n) clients\n\n",
+  "design": {
+    "font": "serif",
+    "logo": null,
+    "color": "#534AB7",
+    "style": "modern",
+    "interface_lang": "العربية"
+  },
+  "features": [
+    "notif",
+    "reports"
+  ],
+  "notes": "",
+  "mcd": null,
+  "status": "mcd_generated",
+  "student_name": "hmidi abdelkader ",
+  "student_card": "181539072224",
+  "student_phone": "0676310310",
+  "user_app": {
+    "user_action": "autre",
+    "personal_space": true,
+    "homepage_sections": [
+      "contact",
+      "hero"
+    ],
+    "personal_space_features": [
+      "profile",
+      "messages",
+      "history",
+      "notifs"
+    ]
+  },
+  "assigned_to": "Anwar",
+  "cdc_extra": {
+    "pages": [
+      "Connexion",
+      "Accueil",
+      "Profil",
+      "Paramètres"
+    ],
+    "slogan": "Quand l’art devient le miroir de l’âme.",
+    "domains": [
+      "culture"
+    ],
+    "problem": "Le centre Cinépsy est un centre spécialisé en psychodrame et en théâtre thérapeutique, dirigé par Hmidi Abdelkader. Notre objectif est d’aider les personnes à exprimer leurs émotions et leurs expériences à travers les jeux de rôle et la mise en scène dans un environnement sûr et bienveillant. Cette approche contribue à réduire les souffrances psychologiques, à surmonter les traumatismes et à favoriser le développement personnel.\nLe centre propose la prise de rendez-vous en ligne, des séances individuelles et collectives, des ateliers de psychodrame, ainsi qu’un accompagnement thérapeutique assuré par des spécialistes, dans le respect total de la confidentialité.",
+    "color_bg": "#008046",
+    "nav_type": "hamburger",
+    "color_secondary": "#454545"
+  },
+  "accompagnement": {
+    "interested": true,
+    "deadline_depot": "2026-07-25"
+  },
+  "project_link": null,
+  "github_link": null
+}
